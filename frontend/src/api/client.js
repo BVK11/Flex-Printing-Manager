@@ -1,4 +1,11 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+function normalizeApiBase(raw) {
+  const cleaned = String(raw || '/api/v1').trim().replace(/\/+$/, '');
+  if (!cleaned) return '/api/v1';
+  if (/\/api(\/v1)?$/i.test(cleaned)) return cleaned;
+  return `${cleaned}/api/v1`;
+}
+
+const API_BASE = normalizeApiBase(import.meta.env.VITE_API_BASE_URL);
 
 const ACCESS_KEY = 'flexprint_access_token';
 const REFRESH_KEY = 'flexprint_refresh_token';
