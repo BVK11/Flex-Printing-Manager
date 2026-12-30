@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { Plus, Shield, KeyRound } from 'lucide-react';
+import { Plus, Shield, KeyRound, Edit3 } from 'lucide-react';
 import { usersApi, rolesApi } from '../api/services';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -28,6 +28,8 @@ export function EmployeesPage() {
 
   const [overrideTarget, setOverrideTarget] = useState(null);
   const [overrideMap, setOverrideMap] = useState({});
+  const [editTarget, setEditTarget] = useState(null);
+  const [editForm, setEditForm] = useState({ full_name: '', username: '', phone: '', role_id: '' });
   const [resetTarget, setResetTarget] = useState(null);
   const [newPassword, setNewPassword] = useState('');
 
@@ -51,7 +53,17 @@ export function EmployeesPage() {
   const handleAdd = async (e) => {
     e.preventDefault();
     try {
-      await usersApi.create(form);
+      const payload = {
+        full_name: form.full_name.trim(),
+        email: form.email.trim(),
+        phone: form.phone.trim(),
+        password: form.password,
+        role_id: form.role_id,
+      };
+      if (form.username && form.username.trim().length > 0) {
+        payload.username = form.username.trim();
+      }
+      await usersApi.create(payload);
       toast.success('Employee account created.');
       setShowAdd(false);
       setForm({ full_name: '', email: '', username: '', phone: '', password: '', role_id: getId(roles[0]) });
@@ -88,6 +100,32 @@ export function EmployeesPage() {
     } catch (err) { toast.error(formatApiError(err)); }
   };
 
+  const openEdit = (u) => {
+    setEditTarget(u);
+    setEditForm({
+      full_name: u.full_name || '',
+      username: u.username || '',
+      phone: u.phone || '',
+      role_id: u.role_id || getId(roles[0]),
+    });
+  };
+
+  const handleEditUser = async (e) => {
+    e.preventDefault();
+    try {
+      const payload = {
+        full_name: editForm.full_name.trim(),
+        phone: editForm.phone.trim(),
+        role_id: editForm.role_id,
+      };
+      if (editForm.username.trim()) payload.username = editForm.username.trim();
+      await usersApi.update(editTarget.id, payload);
+      toast.success(`Updated account for ${editForm.full_name}.`);
+      setEditTarget(null);
+      load();
+    } catch (err) { toast.error(formatApiError(err)); }
+  };
+
   const handleAdminReset = async (e) => {
     e.preventDefault();
     try {
@@ -109,6 +147,7 @@ export function EmployeesPage() {
           <ResponsiveTable
             columns={[
               { key: 'full_name', header: 'Name', render: (r) => <span className="font-semibold text-slate-900">{r.full_name}</span> },
+              { key: 'username', header: 'Username', render: (r) => r.username ? <span className="font-mono text-xs text-slate-800">{r.username}</span> : <span className="text-xs text-slate-400">Not set</span> },
               { key: 'email', header: 'Email' },
               { key: 'role_name', header: 'Role', render: (r) => <Badge variant="blue">{r.role_name}</Badge> },
               { key: 'perms', header: 'Effective Permissions', render: (r) => <span className="text-xs text-slate-600">{(r.permissions || []).length} granted</span> },
@@ -118,6 +157,7 @@ export function EmployeesPage() {
                 header: 'Actions',
                 render: (r) => (
                   <div className="flex items-center gap-1">
+                    {canManage && <Button size="sm" variant="ghost" onClick={() => openEdit(r)} title="Edit User / Set Username"><Edit3 className="h-4 w-4 text-slate-600" /></Button>}
                     {canRoles && <Button size="sm" variant="ghost" onClick={() => openOverrides(r)} title="Permission Overrides"><Shield className="h-4 w-4 text-blue-600" /></Button>}
                     {canManage && <Button size="sm" variant="ghost" onClick={() => { setResetTarget(r); setNewPassword(''); }} title="Reset Password"><KeyRound className="h-4 w-4 text-orange-600" /></Button>}
                     {canManage && <Button size="sm" variant="secondary" onClick={() => toggleStatus(r)}>{r.account_status === 'Active' ? 'Deactivate' : 'Activate'}</Button>}
@@ -134,9 +174,10 @@ export function EmployeesPage() {
         <form onSubmit={handleAdd} className="space-y-3">
           <div><label className="form-label">Full Name *</label><input required className="form-input" value={form.full_name} onChange={(e) => setForm((p) => ({ ...p, full_name: e.target.value }))} /></div>
           <div className="grid grid-cols-2 gap-3">
-            <div><label className="form-label">Email *</label><input type="email" required className="form-input" value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))} /></div>
+            <div><label className="form-label">Username (for login)</label><input minLength={3} className="form-input" placeholder="e.g. karthik" value={form.username} onChange={(e) => setForm((p) => ({ ...p, username: e.target.value }))} /></div>
             <div><label className="form-label">Phone</label><input className="form-input" value={form.phone} onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))} /></div>
           </div>
+          <div><label className="form-label">Email *</label><input type="email" required className="form-input" value={form.email} onChange={(e) => setForm((p) => ({ ...p, email: e.target.value }))} /></div>
           <div className="grid grid-cols-2 gap-3">
             <div><label className="form-label">Role *</label><select className="form-input" value={form.role_id} onChange={(e) => setForm((p) => ({ ...p, role_id: e.target.value }))}>{roles.map((r) => <option key={getId(r)} value={getId(r)}>{r.role_name}</option>)}</select></div>
             <div><label className="form-label">Initial Password *</label><input type="password" minLength={6} required className="form-input" value={form.password} onChange={(e) => setForm((p) => ({ ...p, password: e.target.value }))} /></div>
@@ -162,6 +203,18 @@ export function EmployeesPage() {
           </div>
           <div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setOverrideTarget(null)}>Cancel</Button><Button onClick={saveOverrides}>Save Overrides</Button></div>
         </div>
+      </Modal>
+
+      <Modal open={Boolean(editTarget)} onClose={() => setEditTarget(null)} title={`Edit User — ${editTarget?.full_name || ''}`}>
+        <form onSubmit={handleEditUser} className="space-y-3">
+          <div><label className="form-label">Full Name *</label><input required className="form-input" value={editForm.full_name} onChange={(e) => setEditForm((p) => ({ ...p, full_name: e.target.value }))} /></div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><label className="form-label">Username (for login)</label><input minLength={3} className="form-input" placeholder="e.g. karthik" value={editForm.username} onChange={(e) => setEditForm((p) => ({ ...p, username: e.target.value }))} /></div>
+            <div><label className="form-label">Phone</label><input className="form-input" value={editForm.phone} onChange={(e) => setEditForm((p) => ({ ...p, phone: e.target.value }))} /></div>
+          </div>
+          <div><label className="form-label">Role *</label><select className="form-input" value={editForm.role_id} onChange={(e) => setEditForm((p) => ({ ...p, role_id: e.target.value }))}>{roles.map((r) => <option key={getId(r)} value={getId(r)}>{r.role_name}</option>)}</select></div>
+          <div className="flex justify-end gap-2"><Button variant="secondary" onClick={() => setEditTarget(null)}>Cancel</Button><Button type="submit">Save Changes</Button></div>
+        </form>
       </Modal>
 
       <Modal open={Boolean(resetTarget)} onClose={() => setResetTarget(null)} title={`Reset Password — ${resetTarget?.full_name || ''}`}>

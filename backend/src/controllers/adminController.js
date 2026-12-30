@@ -101,6 +101,7 @@ const updateUser = asyncHandler(async (req, res) => {
   };
 
   if (req.body.full_name !== undefined) user.full_name = req.body.full_name;
+  if (req.body.username !== undefined) user.username = req.body.username.toLowerCase();
   if (req.body.phone !== undefined) user.phone = req.body.phone;
   if (req.body.role_id !== undefined) user.role_id = req.body.role_id;
   if (req.body.account_status !== undefined) {

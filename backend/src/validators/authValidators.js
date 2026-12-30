@@ -35,7 +35,10 @@ const createUserSchema = z.object({
   full_name: z.string().trim().min(2, 'Full name is required.'),
   phone: z.string().trim().optional().default(''),
   email: z.string().trim().email('Valid email is required.'),
-  username: z.string().trim().min(3).optional(),
+  username: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.string().trim().min(3, 'Username must be at least 3 characters.').optional()
+  ),
   password: z.string().min(6, 'Password must be at least 6 characters.'),
   role_id: objectId,
   account_status: z.enum(Object.values(ACCOUNT_STATUS)).optional().default(ACCOUNT_STATUS.ACTIVE),
@@ -43,6 +46,10 @@ const createUserSchema = z.object({
 
 const updateUserSchema = z.object({
   full_name: z.string().trim().min(2).optional(),
+  username: z.preprocess(
+    (v) => (typeof v === 'string' && v.trim() === '' ? undefined : v),
+    z.string().trim().min(3, 'Username must be at least 3 characters.').optional()
+  ),
   phone: z.string().trim().optional(),
   role_id: objectId.optional(),
   account_status: z.enum(Object.values(ACCOUNT_STATUS)).optional(),
